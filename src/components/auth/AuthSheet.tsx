@@ -1,54 +1,56 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { CheckCircle2, Loader2, Upload } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { CheckCircle2, Eye, EyeOff, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { joinCollege, previewCode, rosterBatch } from "@/lib/college-join";
-import { actions, type Student } from "@/lib/store";
+import { actions, getState, type Student } from "@/lib/store";
 import { EMPTY_STORY, fillFromResume, missingItems, storyCompleteness, type StudentStory } from "@/lib/story";
+import { DEMO_STUDENT, showcaseStory } from "@/lib/demo-seed";
 import { homeBuild } from "@/lib/home-build";
 
-export interface AuthIntent { mode: "signup" | "login"; email?: string; code?: string; google?: boolean }
+export interface AuthIntent { mode: "signup" | "login" }
+
+// Public credential for the frontend presentation demo.
+const DEMO_PASSWORD = "NxtInternDemo2026!";
+// Demo sign-ups stay in this browser. Derive a verifier so passwords are never stored as entered.
+async function passwordVerifier(email: string, password: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2", salt: encoder.encode(email), iterations: 100_000, hash: "SHA-256",
+  }, key, 256);
+  return Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 const BLANK: Student = { email: "", name: "", college: "NextIntern University", branch: "Computer Science", year: 2, semester: 3, mobile: "", interests: [] };
 const guessName = (email: string) => (email.split("@")[0] ?? "").split(/[._\d]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
-const GoogleG = () => (
-  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
-);
-
-export function AuthSheet({ intent, onClose }: { intent: AuthIntent | null; onClose: () => void }) {
-  return (
-    <Dialog open={!!intent} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
-        {intent && <Body key={`${intent.mode}${intent.email}${intent.code}`} intent={intent} onClose={onClose} />}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Body({ intent, onClose }: { intent: AuthIntent; onClose: () => void }) {
+export function AuthSheet({ intent }: { intent: AuthIntent }) {
   const nav = useNavigate();
   const [mode, setMode] = useState(intent.mode);
-  const viaGoogle = (e: string, c: string) => ({ ...BLANK, email: e, name: guessName(e) || "Student", college: joinCollege(e, c && previewCode(c).ok ? c : undefined) });
-  const [step, setStep] = useState<"account" | "resume" | "result">(intent.google ? "resume" : "account");
-  const [email, setEmail] = useState(intent.email ?? "");
+  const [step, setStep] = useState<"account" | "resume" | "result">("account");
+  const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
-  const [code, setCode] = useState((intent.code ?? "").toUpperCase());
-  const [student, setStudent] = useState<Student | null>(() => intent.google ? viaGoogle("riya.sharma@gmail.com", (intent.code ?? "").toUpperCase()) : null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [code, setCode] = useState("");
+  const [student, setStudent] = useState<Student | null>(null);
+  const [verifier, setVerifier] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
   const [story, setStory] = useState<StudentStory | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const codeCheck = code.trim().length >= 4 ? previewCode(code) : null;
 
-  const enter = (s0: Student, st: StudentStory, to: "/" | "/profile") => { const b = rosterBatch(s0.email); const s = b ? { ...s0, batch: b } : s0; actions.login(s); actions.setStory(st); homeBuild.arm(); onClose(); nav({ to }); };
-  const startNew = (s: Student) => { setStudent(s); setStep("resume"); };
-  const google = () => {
-    const e = email.includes("@") ? email : "riya.sharma@gmail.com";
-    const s = { ...BLANK, email: e, name: guessName(e) || "Student", college: joinCollege(e, codeCheck?.ok ? code : undefined) };
-    if (mode === "login") enter(s, EMPTY_STORY, "/"); else startNew(s);
+  const enter = (profile: Student, st: StudentStory, to: "/" | "/profile", newVerifier?: string) => {
+    const batch = rosterBatch(profile.email);
+    homeBuild.arm();
+    actions.login(batch ? { ...profile, batch } : profile, st, newVerifier);
+    nav({ to, replace: true });
   };
+  const finishSignup = (s: Student, st: StudentStory, to: "/" | "/profile") => enter(s, st, to, verifier);
   const onFile = (f?: File) => {
     if (!f || !student) return;
     setReading(f.name);
@@ -60,15 +62,15 @@ function Body({ intent, onClose }: { intent: AuthIntent; onClose: () => void }) 
     const left = missingItems(story, student).slice(0, 4);
     return (
       <div className="space-y-5 text-center">
-        <DialogTitle className="font-display text-2xl">Your story is {pct}% ready</DialogTitle>
+        <h1 className="font-display text-2xl">Your story is {pct}% ready</h1>
         <div className="mx-auto grid h-32 w-32 place-items-center rounded-full" style={{ background: `conic-gradient(var(--color-primary) ${pct * 3.6}deg, var(--color-secondary) 0)` }}>
           <div className="grid h-24 w-24 place-items-center rounded-full bg-card font-display text-3xl font-bold tabular">{pct}%</div>
         </div>
-        <DialogDescription className="text-base">We read {student.resumeName} and filled what we could.</DialogDescription>
+        <p className="text-base">We read {student.resumeName} and filled what we could.</p>
         {left.length > 0 && <ul className="space-y-1.5 text-left">{left.map((m) => <li key={m.text} className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm"><span className="h-2 w-2 shrink-0 rounded-full bg-coral" />{m.text}</li>)}</ul>}
         <div className="grid gap-2 sm:grid-cols-2">
-          <Button variant="outline" className="h-12 text-base" onClick={() => enter(student, story, "/profile")}>Continue filling</Button>
-          <Button className="h-12 text-base" onClick={() => enter(student, story, "/")}>Go to Home</Button>
+          <Button variant="outline" className="h-12 text-base" onClick={() => finishSignup(student, story, "/profile")}>Continue filling</Button>
+          <Button className="h-12 text-base" onClick={() => finishSignup(student, story, "/")}>Go to Home</Button>
         </div>
       </div>
     );
@@ -77,8 +79,8 @@ function Body({ intent, onClose }: { intent: AuthIntent; onClose: () => void }) 
   if (step === "resume" && student) return (
     <div className="space-y-5">
       <div>
-        <DialogTitle className="font-display text-2xl">Add your resume</DialogTitle>
-        <DialogDescription className="mt-1 text-base">We'll fill My Story from it so you type less. You can skip this.</DialogDescription>
+        <h1 className="font-display text-2xl">Add your resume</h1>
+        <p className="mt-1 text-base">We'll fill My Story from it so you type less. You can skip this.</p>
       </div>
       <input ref={fileRef} type="file" accept=".pdf,.doc,.docx" className="hidden" aria-label="Resume file" onChange={(e) => onFile(e.target.files?.[0])} />
       <button type="button" disabled={!!reading} onClick={() => fileRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}
@@ -86,36 +88,72 @@ function Body({ intent, onClose }: { intent: AuthIntent; onClose: () => void }) 
         {reading ? <><Loader2 className="h-8 w-8 animate-spin text-primary" /><span className="font-semibold">Reading your resume...</span><span className="text-sm text-muted-foreground">{reading}</span></>
           : <><Upload className="h-8 w-8 text-primary" /><span className="font-semibold">Upload resume</span><span className="text-sm text-muted-foreground">PDF or Word, tap or drop here</span></>}
       </button>
-      <Button variant="ghost" className="h-12 w-full text-base" disabled={!!reading} onClick={() => enter(student, EMPTY_STORY, "/")}>Skip for now</Button>
+      <Button variant="ghost" className="h-12 w-full text-base" disabled={!!reading} onClick={() => finishSignup(student, EMPTY_STORY, "/")}>Skip for now</Button>
     </div>
   );
 
   return (
-    <form className="space-y-4" onSubmit={(e) => {
+    <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault();
-      if (mode === "login") return enter({ ...BLANK, email, name: guessName(email) || "Student", college: joinCollege(email) }, EMPTY_STORY, "/");
-      if (code.trim() && !codeCheck?.ok) return;
-      startNew({ ...BLANK, email, name: guessName(email), college: joinCollege(email, codeCheck?.ok ? code : undefined) });
+      if (pending) return;
+      setError("");
+      const address = email.trim().toLowerCase();
+      const { demoProfile, localAccounts } = getState();
+      const account = localAccounts?.find((entry) => entry.student.email === address);
+      setPending(true);
+      try {
+        if (mode === "login") {
+          if (address === DEMO_STUDENT.email && pw === DEMO_PASSWORD) {
+            return enter(demoProfile?.student ?? DEMO_STUDENT, demoProfile?.story ?? showcaseStory(DEMO_STUDENT), "/");
+          }
+          if (account && account.verifier === await passwordVerifier(address, pw)) {
+            return enter(account.student, account.story ?? EMPTY_STORY, "/");
+          }
+          setError("Email or password is incorrect.");
+          return;
+        }
+        if (address === DEMO_STUDENT.email || account) {
+          setError("This email already has an account. Log in instead.");
+          return;
+        }
+        if (code.trim() && !codeCheck?.ok) return;
+        setVerifier(await passwordVerifier(address, pw));
+        setPw("");
+        setStudent({ ...BLANK, email: address, name: guessName(address), college: joinCollege(address, codeCheck?.ok ? code : undefined) });
+        setStep("resume");
+      } catch {
+        setError("Could not continue. Please try again.");
+      } finally {
+        setPending(false);
+      }
     }}>
       <div>
-        <DialogTitle className="font-display text-2xl">{mode === "login" ? "Welcome back" : "Start your board"}</DialogTitle>
-        <DialogDescription className="mt-1 text-base">{mode === "login" ? "Log in to see what closes next." : "Email or college code, then your resume if you like."}</DialogDescription>
+        <h1 className="font-display text-2xl">{mode === "login" ? "Welcome back" : "Start your board"}</h1>
+        <p className="mt-1 text-base">{mode === "login" ? "Log in to see what closes next." : "Sign up with your email. College code and resume are optional."}</p>
       </div>
-      <button type="button" onClick={google} className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#747775] bg-[#FFFFFF] px-3 text-sm font-medium text-[#1F1F1F] transition hover:bg-[#F8F8F8]">
-        <GoogleG />Continue with Google
-      </button>
-      <div className="flex items-center gap-3 text-sm text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-      <div className="space-y-1.5"><Label htmlFor="au-e">Email</Label><Input id="au-e" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu.in" className="h-11 text-base" /></div>
-      <div className="space-y-1.5"><Label htmlFor="au-p">Password{mode === "signup" && " (6+ characters)"}</Label><Input id="au-p" type="password" required minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 text-base" /></div>
+      <div className="space-y-1.5"><Label htmlFor="au-e">Email</Label><Input id="au-e" type="email" autoComplete="username" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu.in" className="h-11 text-base" /></div>
+      <div className="space-y-1.5">
+        <Label htmlFor="au-p">Password{mode === "signup" && " (6+ characters)"}</Label>
+        <div className="relative">
+          <Input id="au-p" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "signup" ? 6 : undefined} value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 pr-12 text-base" />
+          <Button type="button" variant="ghost" size="icon" className="absolute inset-y-0 right-0 h-11 w-11 text-muted-foreground" aria-label={showPassword ? "Hide password" : "Show password"} aria-controls="au-p" onClick={() => setShowPassword((visible) => !visible)}>
+            {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </Button>
+        </div>
+      </div>
       {mode === "signup" && (
         <div className="space-y-1.5"><Label htmlFor="au-c">College code <span className="font-normal text-muted-foreground">(optional)</span></Label>
           <Input id="au-c" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. SRMAP-2027" className="h-11 font-mono uppercase" autoComplete="off" />
           {codeCheck && (codeCheck.ok ? <p className="flex items-center gap-1.5 text-sm font-medium text-teal-deep"><CheckCircle2 className="h-4 w-4" />You'll be tagged to {codeCheck.college.name}</p> : <p className="text-sm text-coral-deep">{codeCheck.reason}</p>)}
         </div>
       )}
-      <Button type="submit" className="h-12 w-full text-base">{mode === "login" ? "Log in" : "Continue"}</Button>
-      <p className="text-center text-sm text-muted-foreground">{mode === "login" ? "New here? " : "Have an account? "}
-        <button type="button" className="font-semibold text-teal-deep" onClick={() => setMode(mode === "login" ? "signup" : "login")}>{mode === "login" ? "Create an account" : "Log in"}</button></p>
+      {error && <p role="alert" className="text-sm text-coral-deep">{error}</p>}
+      <Button type="submit" disabled={pending} className="h-12 w-full text-base">{mode === "login" ? "Log in" : "Continue"}</Button>
+      {mode === "signup" && (
+        <p className="text-center text-sm text-muted-foreground">Have an account?{" "}
+          <button type="button" disabled={pending} className="font-semibold text-teal-deep" onClick={() => { setMode("login"); setError(""); setPw(""); setShowPassword(false); }}>Log in</button>
+        </p>
+      )}
     </form>
   );
 }

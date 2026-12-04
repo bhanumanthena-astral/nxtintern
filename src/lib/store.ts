@@ -17,8 +17,13 @@ export interface Student {
 }
 export interface DigestPrefs { email: boolean; whatsapp: boolean; frequency: "daily" | "weekly" }
 export interface ApplyClick { opportunityId: string; email: string; college: string; branch: string; year: number; at: string }
+interface StoredProfile { student: Student; story?: StudentStory }
+interface LocalAccount extends StoredProfile { verifier: string }
+
 export interface State {
   student: Student | null;
+  demoProfile?: StoredProfile;
+  localAccounts?: LocalAccount[];
   saved: string[];
   followed: string[];
   clicks: ApplyClick[];
@@ -40,7 +45,8 @@ export interface State {
 export type AppStatus = "applied" | "not-yet" | "shortlisted" | "interview" | "offer" | "rejected";
 
 const KEY = "nextintern-student";
-const DEMO_DEFAULT_VERSION = 1;
+const DEMO_DEFAULT_VERSION = 3;
+const PREVIOUS_DEMO_EMAIL = "riya.sharma@srmap.edu.in";
 const initial: State = { student: null, saved: [], followed: [], clicks: [], digest: { email: true, whatsapp: false, frequency: "weekly" }, savedAt: {}, appStatus: {}, statusAt: {}, lastVisit: 0, noticeRead: [], noticeOpen: true, demoPicks: false, visitDays: [] };
 let state: State = initial;
 let loaded = false;
@@ -50,11 +56,28 @@ function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   try { const raw = localStorage.getItem(KEY); if (raw) state = { ...initial, ...JSON.parse(raw.replaceAll("SRM University AP", "SRM University")) }; } catch {}
-  if (state.demoDefaultVersion !== DEMO_DEFAULT_VERSION) {
+  if (state.demoDefaultVersion === DEMO_DEFAULT_VERSION) return;
+
+  if (state.demoDefaultVersion === 1 || state.demoDefaultVersion === 2) {
+    const updateEmail = <T extends { email: string }>(entry: T): T =>
+      entry.email === PREVIOUS_DEMO_EMAIL ? { ...entry, email: DEMO_STUDENT.email } : entry;
+    state = {
+      ...state,
+      student: state.student && updateEmail(state.student),
+      demoProfile: state.demoProfile && { ...state.demoProfile, student: updateEmail(state.demoProfile.student) },
+      clicks: state.clicks.map(updateEmail),
+    };
+    // The previous demo opened with Riya already signed in.
+    if (state.demoDefaultVersion === 1 && state.student?.email === DEMO_STUDENT.email) {
+      state = { ...state, student: null, demoProfile: { student: state.student, story: state.story } };
+    }
+  } else {
     const student = { ...DEMO_STUDENT };
-    state = { ...initial, student, ...demoTracking(student), story: showcaseStory(student), demoDefaultVersion: DEMO_DEFAULT_VERSION };
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    state = { ...initial, ...demoTracking(student), demoProfile: { student, story: showcaseStory(student) } };
   }
+
+  state = { ...state, demoDefaultVersion: DEMO_DEFAULT_VERSION };
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
 }
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -76,8 +99,22 @@ export function useHydrated() {
 
 const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 export const actions = {
-  login: (s: Student) => set({ student: s }),
-  logout: () => set({ student: null }),
+  login: (student: Student, story?: StudentStory, verifier?: string) => set({
+    student,
+    ...(story ? { story } : {}),
+    ...(verifier ? { localAccounts: [...(state.localAccounts ?? []), { student, story, verifier }] } : {}),
+  }),
+  logout: () => {
+    const { student, story, localAccounts } = state;
+    if (!student) return;
+    const profile = { student, story };
+    set({
+      student: null,
+      ...(student.email === DEMO_STUDENT.email ? { demoProfile: profile } : {
+        localAccounts: localAccounts?.map((account) => account.student.email === student.email ? { ...account, ...profile } : account),
+      }),
+    });
+  },
   updateProfile: (p: Partial<Student>) => state.student && set({ student: { ...state.student, ...p } }),
   toggleSave: (id: string) => set({ saved: toggle(state.saved, id), savedAt: { ...state.savedAt, [id]: new Date().toISOString() } }),
   setStatus: (ids: string[], status: AppStatus | null) => {

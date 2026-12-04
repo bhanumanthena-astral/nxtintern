@@ -671,11 +671,6 @@ body.story-on .play-ic::after{animation:none}
 }
 </style>
 <style>
-.su-google{max-width:420px;margin:0 auto 22px;width:100%}
-.g-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;padding:0 12px;border-radius:999px;background:#FFFFFF;border:1px solid #747775;color:#1F1F1F;font:500 14px/20px "Google Sans",Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s}
-.g-btn:hover{background:#F8F8F8}
-.g-or{display:flex;align-items:center;gap:12px;margin-top:18px;color:#64748b;font-size:14px}
-.g-or::before,.g-or::after{content:"";flex:1;height:1px;background:#e2e8f0}
 </style>
 </head>
 <body>
@@ -1060,7 +1055,7 @@ body.story-on .play-ic::after{animation:none}
         <span class="badge" aria-hidden="true"><svg viewBox="52 185 920 653"><use href="#logoImg"/></svg></span>
         <div class="join-h">
           <h2 id="join-h" class="sec-h">Your board is ready.</h2>
-          <p class="sec-p">Continue with Google, your email, or the code from your college. Add your resume if you like.</p>
+          <p class="sec-p">Sign up with your email and add your college code if you have one. Add your resume if you like.</p>
         </div>
         <div data-mount="join"></div>
       </div>
@@ -1134,7 +1129,6 @@ body.story-on .play-ic::after{animation:none}
 
 <template id="tpl-su">
   <div class="su">
-    <div class="su-google"><button class="g-btn" type="button" data-google><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg><span>Continue with Google</span></button><div class="g-or" aria-hidden="true"><span>or</span></div></div>
     <div class="su-tabs" role="tablist" aria-label="How do you want to sign up?">
       <button type="button" role="tab" id="tab-email-@" aria-controls="pane-email-@" data-tab="email" aria-selected="true">Email</button>
       <button type="button" role="tab" id="tab-code-@" aria-controls="pane-code-@" data-tab="code" aria-selected="false" tabindex="-1">College code</button>
@@ -2182,8 +2176,6 @@ body.story-on .play-ic::after{animation:none}
 (function(){
   const send=(mode,tab)=>window.parent.postMessage({type:"ni-auth",mode,tab:tab||"email"},"*");
   document.addEventListener("click",e=>{
-    const gb=e.target.closest&&e.target.closest("[data-google]");
-    if(gb){e.preventDefault();e.stopImmediatePropagation();const su=gb.closest(".su");const c=su&&su.querySelector("[name=code]");window.parent.postMessage({type:"ni-auth",mode:"signup",google:true,code:c?c.value.trim():""},"*");return;}
     const t=e.target.closest&&e.target.closest("[data-open],[data-portal],[data-sb=signup]");
     if(!t)return;
     e.preventDefault();e.stopImmediatePropagation();

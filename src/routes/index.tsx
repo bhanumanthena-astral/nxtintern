@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useAllOpportunities } from "@/lib/live-opps";
 import { useEffect, useMemo, useState } from "react";
 import { RequireStudent } from "@/components/RequireStudent";
@@ -14,35 +14,20 @@ import { actions, useHydrated, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { NoticeCarousel } from "@/components/NoticeBoard";
 import { pageHead } from "@/lib/head";
-import { AuthSheet, type AuthIntent } from "@/components/auth/AuthSheet";
 import { homeBuild } from "@/lib/home-build";
 import { StatusCheckDialog } from "@/components/StatusCheckDialog";
 
 export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): { col?: string; followups?: string; auth?: "signup" | "login" } => ({ ...(s["auth"] === "signup" || s["auth"] === "login" ? { auth: s["auth"] } : {}), ...(typeof s["col"] === "string" ? { col: s["col"] } : {}), ...(s["followups"] != null ? { followups: String(s["followups"]) } : {}) }),
   head: () => pageHead("NextIntern — internships sorted by deadline", "Every internship, hackathon and contest for students, sorted by when it closes. Sign up with your email or college code."),
-  component: HomeOrLanding,
+  component: StudentHome,
 });
 
-/** Signed-out visitors see the marketing landing page full screen; signed-in students get Home. */
-function HomeOrLanding() {
+function StudentHome() {
   const hydrated = useHydrated();
   const { student } = useStore();
   const { auth } = Route.useSearch();
-  const navigate = useNavigate({ from: "/" });
-  const [intent, setIntent] = useState<AuthIntent | null>(null);
-  useEffect(() => { if (auth && !student) setIntent({ mode: auth }); }, [auth, student]);
-  useEffect(() => {
-    const on = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.data?.type !== "ni-auth") return;
-      setIntent({ mode: e.data.mode === "login" ? "login" : "signup", email: e.data.email || "", code: e.data.code || "", google: !!e.data.google });
-    };
-    window.addEventListener("message", on);
-    return () => window.removeEventListener("message", on);
-  }, []);
-  const close = () => { setIntent(null); if (auth) navigate({ search: (p) => { const { auth: _a, ...rest } = p; return rest; }, replace: true }); };
-  const sheet = <AuthSheet intent={intent} onClose={close} />;
-  if (hydrated && !student) return <><iframe title="NextIntern" src="/landing/index.html" className="fixed inset-0 z-[45] h-full w-full border-0 bg-background" />{sheet}</>;
+  if (hydrated && !student) return <Navigate to="/login" search={{ mode: auth }} replace />;
   return <RequireStudent><Dashboard /></RequireStudent>;
 }
 

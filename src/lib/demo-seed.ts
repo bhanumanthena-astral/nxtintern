@@ -13,7 +13,7 @@ export const DEMO_TRACK: [string, AppStatus | "saved", number, number][] = [
   ["mondelez-tech", "rejected", 6, 5],
 ];
 export const DEMO_STUDENT: Student = {
-  email: "riya.sharma@srmap.edu.in", name: "Riya Sharma", college: "SRM University", branch: "Computer Science", year: 3, semester: 5,
+  email: "nxtintern@demo.in", name: "Riya Sharma", college: "SRM University", branch: "Computer Science", year: 3, semester: 5,
   mobile: "+91 98480 21734", interests: ["Software development", "AI and machine learning", "Data science"], batch: "CSE-A 2027",
 };
 

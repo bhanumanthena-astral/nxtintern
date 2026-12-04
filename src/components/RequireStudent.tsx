@@ -12,6 +12,6 @@ export function RequireStudent({ children }: { children: ReactNode }) {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <CardSkeleton key={i} />)}</div>
     </div>
   );
-  if (!student) return <Navigate to="/" search={{ auth: "signup" }} />;
+  if (!student) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
