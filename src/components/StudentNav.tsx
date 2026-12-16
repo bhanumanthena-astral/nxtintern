@@ -1,3 +1,4 @@
+import { useAllOpportunities } from "@/lib/live-opps";
 import { DotBackground } from "@/components/DotBackground";
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -20,7 +21,7 @@ export const isStudentPath = (p: string) => !/^\/(validator|institution|admin|lo
 export function StudentFrame({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { student, saved, appStatus } = useStore();
-  const pending = saved.filter((id) => !appStatus[id] || appStatus[id] === "not-yet").length;
+  const pending = useAllOpportunities().filter((o) => saved.includes(o.id) && (!appStatus[o.id] || appStatus[o.id] === "not-yet")).length;
   const on = isStudentPath(path) && !!student;
   if (!on) return <>{children}</>;
   const active = (t: (typeof STUDENT_TABS)[number]) => tabActive(t, path);

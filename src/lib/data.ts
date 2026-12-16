@@ -24,6 +24,8 @@ export interface Opportunity {
   interests?: string[];
   /** Set on targeted manual postings; absent = everyone. */
   audience?: { college: string; batches: string[] };
+  /** Set on listings that only one login may see (its email). */
+  account?: string;
   duration?: string;
   teamSize?: string;
   documents?: string[];

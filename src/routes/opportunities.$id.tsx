@@ -8,13 +8,13 @@ import { cn } from "@/lib/utils";
 import { type Opportunity, deadlineLabel, destination, eligibilityLabel, eligibilityMatch, getOpportunity, isNew, isPrize, moreFromOrg, similarOpportunities, splitSteps, yearsLabel } from "@/lib/data";
 import { actions, useStore } from "@/lib/store";
 import { pageHead } from "@/lib/head";
-import { useAllOpportunities } from "@/lib/live-opps";
+import { isLiveId, useAllOpportunities } from "@/lib/live-opps";
 import { STATUS_OPTIONS, statusLabel, statusStep, statusTone } from "@/lib/status";
 import type { AppStatus } from "@/lib/store";
 
 export const Route = createFileRoute("/opportunities/$id")({
-  loader: ({ params }) => { const o = getOpportunity(params.id); if (!o && !/^[mv]-/.test(params.id)) throw notFound(); return o ?? null; },
-  head: ({ loaderData }) => loaderData ? pageHead(`${loaderData.title} at ${loaderData.company}`, loaderData.description) : { meta: [{ title: "Unavailable · NextIntern" }, { name: "robots", content: "noindex" }] },
+  loader: ({ params }) => { const o = getOpportunity(params.id); if (!o && !isLiveId(params.id)) throw notFound(); return o ?? null; },
+  head: ({ loaderData }) => loaderData ? pageHead(`${loaderData.title} at ${loaderData.company}`, loaderData.description) : { meta: [{ title: "Opportunity · NextIntern" }, { name: "robots", content: "noindex" }] },
   component: () => <RequireStudent><DetailGate /></RequireStudent>,
 });
 
@@ -27,9 +27,9 @@ function Chip({ children, tone }: { children: React.ReactNode; tone?: "coral" | 
 }
 
 function DetailGate() {
-  const seed = Route.useLoaderData(); const { id } = Route.useParams();
+  const { id } = Route.useParams();
   const all = useAllOpportunities();
-  const o = all.find((x) => x.id === id) ?? seed;
+  const o = all.find((x) => x.id === id);
   if (!o) return <div className="mx-auto max-w-xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-bold">This opportunity is no longer listed</h1><Link to="/explore" className="mt-4 inline-block font-semibold text-teal-deep">Explore open ones</Link></div>;
   return <Detail o={o} all={all} />;
 }
@@ -213,7 +213,7 @@ function ApplyAction({ o, closed, soon }: { o: Opportunity; closed: boolean; soo
     <>
       <a href={o.applyUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => applyAndLog(o, e)}
         className="flex h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-coral text-base font-bold text-coral-foreground transition hover:bg-coral/90">
-        Apply on {destination(o.applyUrl)} <ExternalLink className="h-4 w-4" />
+        <span className="min-w-0 truncate">Apply on {destination(o.applyUrl)}</span> <ExternalLink className="h-4 w-4 shrink-0" />
       </a>
       <p className="mt-1.5 text-center text-sm text-muted-foreground">Opens {destination(o.applyUrl)} in a new tab</p>
     </>

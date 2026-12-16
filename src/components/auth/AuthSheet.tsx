@@ -8,6 +8,7 @@ import { joinCollege, previewCode, rosterBatch } from "@/lib/college-join";
 import { actions, getState, type Student } from "@/lib/store";
 import { EMPTY_STORY, fillFromResume, missingItems, storyCompleteness, type StudentStory } from "@/lib/story";
 import { DEMO_STUDENT, showcaseStory } from "@/lib/demo-seed";
+import { VERIFIED_STORY, VERIFIED_STUDENT, VERIFIED_VERIFIER } from "@/lib/verified-account";
 import { homeBuild } from "@/lib/home-build";
 
 export interface AuthIntent { mode: "signup" | "login" }
@@ -106,13 +107,17 @@ export function AuthSheet({ intent }: { intent: AuthIntent }) {
           if (address === DEMO_STUDENT.email && pw === DEMO_PASSWORD) {
             return enter(demoProfile?.student ?? DEMO_STUDENT, demoProfile?.story ?? showcaseStory(DEMO_STUDENT), "/");
           }
+          if (address === VERIFIED_STUDENT.email && await passwordVerifier(address, pw) === VERIFIED_VERIFIER) {
+            // First login saves it as a local account, so later profile edits survive logout.
+            return enter(account?.student ?? VERIFIED_STUDENT, account?.story ?? VERIFIED_STORY, "/", account ? undefined : VERIFIED_VERIFIER);
+          }
           if (account && account.verifier === await passwordVerifier(address, pw)) {
             return enter(account.student, account.story ?? EMPTY_STORY, "/");
           }
           setError("Email or password is incorrect.");
           return;
         }
-        if (address === DEMO_STUDENT.email || account) {
+        if (address === DEMO_STUDENT.email || address === VERIFIED_STUDENT.email || account) {
           setError("This email already has an account. Log in instead.");
           return;
         }

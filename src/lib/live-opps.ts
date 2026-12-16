@@ -3,11 +3,19 @@ import { OPPORTUNITIES, type Opportunity } from "./data";
 import { closedStore, manualStore, queueStore } from "./demo-stores";
 import type { Parsed } from "./seed";
 import { useStore, type Student } from "./store";
+import { VERIFIED_STUDENT } from "./verified-account";
+import { CHECKED_OPPORTUNITIES } from "./verified-opps";
+
+const STUDENT_BASE = [...CHECKED_OPPORTUNITIES, ...OPPORTUNITIES];
+/** Ids that are not in the seed list, so the route loader cannot resolve them: manual, validator-approved and checked listings. */
+export const isLiveId = (id: string) => /^[mvc]-/.test(id);
 
 /** Targeted manual postings show only to their college (and batch, if set); everything else shows to everyone. */
 export const audienceLabel = (a?: { college: string; batches: string[] }) => !a ? "All students" : a.batches.length ? `${a.college} · ${a.batches.join(", ")}` : `${a.college} only`;
 
+/** Checked listings show only to their own login, and that login sees nothing else. */
 export function visibleTo(o: Opportunity, s: Student | null): boolean {
+  if (o.account || s?.email === VERIFIED_STUDENT.email) return !!s && o.account === s.email;
   const a = o.audience;
   if (!a) return true;
   if (!s || s.college !== a.college) return false;
@@ -34,7 +42,7 @@ export function mergeOpportunities(base: Opportunity[], manual: (Parsed & { id: 
 
 export function useAllOpportunities(): Opportunity[] {
   const manual = manualStore.use(); const queue = queueStore.use(); const closed = closedStore.use(); const { student } = useStore();
-  return useMemo(() => mergeOpportunities(OPPORTUNITIES, manual, queue.filter((q) => q.status === "approved"), closed).filter((o) => visibleTo(o, student)), [manual, queue, closed, student]);
+  return useMemo(() => mergeOpportunities(STUDENT_BASE, manual, queue.filter((q) => q.status === "approved"), closed).filter((o) => visibleTo(o, student)), [manual, queue, closed, student]);
 }
 /** Every live listing regardless of audience — for admin and institution views. */
 export function useEveryOpportunity(): Opportunity[] {

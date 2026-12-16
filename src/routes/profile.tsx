@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Award, BookOpen, Briefcase, ChevronDown, FileText, FolderGit2, GraduationCap, Heart, Link2, Pencil, Plus, Sparkles, Trash2, Upload, User, Wrench, X } from "lucide-react";
 import { RequireStudent } from "@/components/RequireStudent";
 import { ProfileFields } from "@/components/ProfileFields";
+import { useAllOpportunities } from "@/lib/live-opps";
 import { InterestPicker, matchCount } from "@/components/InterestPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -176,7 +177,7 @@ function PersonalForm({ s, story, put }: { s: Student; story: StudentStory; put:
 
 function Interests({ s }: { s: Student }) {
   const value = s.interests ?? [];
-  const n = matchCount(s.year, s.branch, value);
+  const n = matchCount(useAllOpportunities(), s.year, s.branch, value);
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">These decide what appears in Picked for you.</p>

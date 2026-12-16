@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { NoticeCarousel } from "@/components/NoticeBoard";
 import { pageHead } from "@/lib/head";
 import { homeBuild } from "@/lib/home-build";
+import { VERIFIED_STUDENT } from "@/lib/verified-account";
 import { StatusCheckDialog } from "@/components/StatusCheckDialog";
 
 export const Route = createFileRoute("/")({
@@ -40,7 +41,7 @@ function Dashboard() {
   const openCol = isColKey(col) ? col : undefined;
   const setCol = (k?: ColKey) => withTransition(() => navigate({ search: (p) => { const { col: _c, ...rest } = p; return k ? { ...rest, col: k } : rest; }, resetScroll: false }));
   const [type, setType] = useState<Category | "all">("all");
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(student!.email === VERIFIED_STUDENT.email);
   useEffect(() => {
     actions.touchVisit();
   }, []);

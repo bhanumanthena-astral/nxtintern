@@ -3,12 +3,12 @@ import { ArrowLeft, Mic } from "lucide-react";
 import { RequireStudent } from "@/components/RequireStudent";
 import { OrgAvatar } from "@/components/OpportunityCard";
 import { getOpportunity } from "@/lib/data";
-import { useAllOpportunities } from "@/lib/live-opps";
+import { isLiveId, useAllOpportunities } from "@/lib/live-opps";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/interview-prep/$id")({
-  loader: ({ params }) => { const o = getOpportunity(params.id); if (!o && !/^[mv]-/.test(params.id)) throw notFound(); return o ?? null; },
-  head: ({ loaderData }) => loaderData ? pageHead(`Interview practice for ${loaderData.title}`, `Practise your ${loaderData.company} interview with the NextIntern interview agent.`) : { meta: [{ title: "Unavailable · NextIntern" }, { name: "robots", content: "noindex" }] },
+  loader: ({ params }) => { const o = getOpportunity(params.id); if (!o && !isLiveId(params.id)) throw notFound(); return o ?? null; },
+  head: ({ loaderData }) => loaderData ? pageHead(`Interview practice for ${loaderData.title}`, `Practise your ${loaderData.company} interview with the NextIntern interview agent.`) : { meta: [{ title: "Opportunity · NextIntern" }, { name: "robots", content: "noindex" }] },
   notFoundComponent: () => (
     <main className="mx-auto max-w-xl px-4 py-16 text-center">
       <p className="text-lg font-semibold">We could not find this opportunity.</p>
@@ -19,8 +19,8 @@ export const Route = createFileRoute("/interview-prep/$id")({
 });
 
 function Practice() {
-  const seed = Route.useLoaderData(); const { id } = Route.useParams();
-  const o = useAllOpportunities().find((x) => x.id === id) ?? seed;
+  const { id } = Route.useParams();
+  const o = useAllOpportunities().find((x) => x.id === id);
   if (!o) return <main className="mx-auto max-w-xl px-4 py-16 text-center"><p className="text-lg font-semibold">This opportunity is no longer listed.</p><Link to="/applications" className="mt-4 inline-block font-semibold text-teal-deep underline">Back to applications</Link></main>;
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 sm:px-8">

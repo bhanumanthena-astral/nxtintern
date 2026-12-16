@@ -1,3 +1,4 @@
+import { useAllOpportunities } from "@/lib/live-opps";
 import { Link } from "@tanstack/react-router";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -26,7 +27,9 @@ function useStoryProgress() {
 /** Compact dark navy card: same % and checks as My Story's "Ready for auto-fill" meter. */
 export function ProfileCard() {
   const { s, pct, next, groups, alertsOff, saved, appStatus } = useStoryProgress();
-  const applied = Object.values(appStatus).filter((v) => v !== "not-yet").length;
+  const all = useAllOpportunities();
+  const savedCount = all.filter((o) => saved.includes(o.id)).length;
+  const applied = all.filter((o) => appStatus[o.id] && appStatus[o.id] !== "not-yet").length;
   return (
     <section aria-label="Your profile" className="shrink-0 rounded-[20px] bg-hero p-4 text-primary-foreground shadow-lift">
       <div className="flex items-center gap-3">
@@ -38,7 +41,7 @@ export function ProfileCard() {
       </div>
       {pct === 100 ? (
         <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-          <div className="rounded-xl bg-primary-foreground/10 p-2"><p className="font-display text-xl font-bold tabular">{saved.length}</p><p className="text-xs text-primary-foreground/70">Saved</p></div>
+          <div className="rounded-xl bg-primary-foreground/10 p-2"><p className="font-display text-xl font-bold tabular">{savedCount}</p><p className="text-xs text-primary-foreground/70">Saved</p></div>
           <div className="rounded-xl bg-primary-foreground/10 p-2"><p className="font-display text-xl font-bold tabular">{applied}</p><p className="text-xs text-primary-foreground/70">Applied</p></div>
         </div>
       ) : (

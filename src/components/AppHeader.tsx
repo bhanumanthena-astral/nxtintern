@@ -17,6 +17,8 @@ const PORTALS = [
   { to: "/admin", label: "Super Admin Portal", short: "Super Admin", icon: Crown, match: (p: string) => p.startsWith("/admin") },
 ] as const;
 
+const SWITCHABLE_PORTALS = PORTALS.filter((portal) => portal.to === "/" || portal.to === "/institution");
+
 export function AppHeader() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const current = PORTALS.find((p) => p.match(path)) ?? PORTALS[0];
@@ -42,24 +44,26 @@ export function AppHeader() {
         ) : <span className="hidden lg:block" />}
 
         <div className="ml-auto flex items-center gap-2 justify-self-end lg:ml-0">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="h-10 gap-2 rounded-full px-3.5">
-                <current.icon className="h-4 w-4 text-primary" />
-                <span className="max-w-[9rem] truncate xl:hidden">{current.short}</span><span className="hidden xl:inline">{current.label}</span>
-                <ChevronDown className="h-4 w-4 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuLabel>Switch portal</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {PORTALS.map((p) => (
-                <DropdownMenuItem key={p.to} onSelect={() => navigate({ to: p.to })} className={cn("gap-2", p === current && "bg-secondary")}>
-                  <p.icon className="h-4 w-4" /> {p.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {student && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="h-10 gap-2 rounded-full px-3.5">
+                  <current.icon className="h-4 w-4 text-primary" />
+                  <span className="max-w-[9rem] truncate xl:hidden">{current.short}</span><span className="hidden xl:inline">{current.label}</span>
+                  <ChevronDown className="h-4 w-4 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel>Switch portal</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {SWITCHABLE_PORTALS.map((p) => (
+                  <DropdownMenuItem key={p.to} onSelect={() => navigate({ to: p.to })} className={cn("gap-2", p === current && "bg-secondary")}>
+                    <p.icon className="h-4 w-4" /> {p.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           {isStudent && student && <NoticeBell />}
           {isStudent && student && (

@@ -79,7 +79,8 @@ export function FollowUps({ compact, className }: { compact?: boolean; className
   const setFull = (on: boolean) => navigate({ to: ".", search: (p: Record<string, unknown>) => { const n = { ...p }; if (on) n["followups"] = "1"; else delete n["followups"]; return n; }, resetScroll: false } as never);
   const cutoff = Date.now() - 7 * 86400000;
   const dl = (o: Opportunity) => (o.deadline ? +new Date(o.deadline) : Infinity);
-  const items = useAllOpportunities().filter((o) => (saved.includes(o.id) && +new Date(savedAt[o.id] ?? 0) >= cutoff) || answered(appStatus[o.id]))
+  const all = useAllOpportunities();
+  const items = all.filter((o) => (saved.includes(o.id) && +new Date(savedAt[o.id] ?? 0) >= cutoff) || answered(appStatus[o.id]))
     .sort((a, b) => Number(answered(appStatus[a.id])) - Number(answered(appStatus[b.id])) || dl(a) - dl(b));
   const counts = { all: items.length, todo: items.filter((o) => !answered(appStatus[o.id])).length, applied: items.filter((o) => answered(appStatus[o.id])).length };
   const filtered = items.filter((o) => view === "all" || (view === "applied" ? answered(appStatus[o.id]) : !answered(appStatus[o.id])));
@@ -110,7 +111,7 @@ export function FollowUps({ compact, className }: { compact?: boolean; className
     <section aria-label="Follow ups" className={cn("shimmer-border flex flex-col rounded-[20px] border-2 border-teal-deep/25 bg-card p-4 shadow-lift", className)}>
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent"><ListChecks className="h-5 w-5 text-teal-deep" /></span>
-        <div className="min-w-0"><h2 className="font-display text-lg font-bold leading-tight">Follow ups</h2><p className="text-xs text-muted-foreground tabular">{saved.length} saved · {counts.applied} applied</p></div>
+        <div className="min-w-0"><h2 className="font-display text-lg font-bold leading-tight">Follow ups</h2><p className="text-xs text-muted-foreground tabular">{all.filter((o) => saved.includes(o.id)).length} saved · {counts.applied} applied</p></div>
         {counts.todo > 0 && <span className="ml-auto shrink-0 rounded-full bg-coral px-2.5 py-1 text-xs font-bold text-coral-foreground tabular">{counts.todo} to answer</span>}
       </div>
       {counts.todo > 0 && <p className="mt-2 text-sm text-muted-foreground">Your answers personalise every other card for you.</p>}
